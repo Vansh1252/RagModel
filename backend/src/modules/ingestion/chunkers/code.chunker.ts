@@ -52,10 +52,15 @@ export function chunkCode(code: string, filePath: string, language: string): Cod
 
 function splitAtBoundaries(code: string, language: string): string[] {
   // Patterns that typically start a new top-level block
+  const ts = /^(export\s+)?(async\s+)?function\s|^(export\s+)?class\s|^(export\s+)?const\s+\w+\s*=\s*(async\s+)?\(/m;
+  const js = /^(export\s+)?(async\s+)?function\s|^(export\s+)?class\s|^(module\.exports)/m;
+  // Keyed by file extension, which is what the caller passes as `language`
   const patterns: Record<string, RegExp> = {
-    typescript: /^(export\s+)?(async\s+)?function\s|^(export\s+)?class\s|^(export\s+)?const\s+\w+\s*=\s*(async\s+)?\(/m,
-    javascript: /^(export\s+)?(async\s+)?function\s|^(export\s+)?class\s|^(module\.exports)/m,
-    python: /^(async\s+)?def\s+\w+|^class\s+\w+/m,
+    ts,
+    tsx: ts,
+    js,
+    jsx: js,
+    py: /^(async\s+)?def\s+\w+|^class\s+\w+/m,
     default: /^(function|class|def|public|private|protected|async)\s/m,
   };
 
