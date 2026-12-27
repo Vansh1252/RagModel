@@ -4,6 +4,7 @@ import { db } from '../../config/db';
 import { messages, conversations } from '../../db/schema';
 import { getPineconeIndex, PINECONE_NAMESPACES } from '../../config/pinecone';
 import { embedQuery } from '../rag/embeddings.service';
+import { verifyConversationOwner } from '../chat/chat.service';
 import { scoreImportance } from './importance-scorer';
 import { NotFoundError, ValidationError } from '../../shared/utils/errors';
 
@@ -18,7 +19,9 @@ export async function submitFeedback(
     where: eq(messages.id, messageId),
   });
 
-  if (!msg) throw new NotFoundError('Message not found');
+  if (!msg || !(await verifyConversationOwner(msg.conversationId, userId))) {
+    throw new NotFoundError('Message not found');
+  }
   if (msg.role !== 'assistant') throw new ValidationError('Can only rate assistant messages');
 
   // Update feedback in DB
