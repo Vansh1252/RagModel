@@ -35,7 +35,7 @@ export function createApp() {
   app.use(helmet());
   app.use(
     cors({
-      origin: env.NODE_ENV === 'production' ? false : 'http://localhost:5173',
+      origin: env.CLIENT_ORIGIN ?? (env.NODE_ENV === 'production' ? false : 'http://localhost:5173'),
       credentials: true,
     })
   );
