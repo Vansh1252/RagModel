@@ -49,6 +49,7 @@ export async function runRAGPipeline(
       })),
     ],
     stream: true,
+    stream_options: { include_usage: true },
     temperature: mode === 'creative' ? 0.7 : 0.2,
     max_tokens: 1500,
   });
