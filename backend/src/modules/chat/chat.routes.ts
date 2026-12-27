@@ -9,7 +9,7 @@ router.use(requireAuth as (req: Request, res: Response, next: NextFunction) => v
 
 router.get('/conversations', async (req, res, next) => {
   try {
-    const authReq = req as AuthenticatedRequest;
+    const authReq = req as unknown as AuthenticatedRequest;
     const convs = await getUserConversations(authReq.user.id);
     res.json(convs);
   } catch (err) {
@@ -19,7 +19,7 @@ router.get('/conversations', async (req, res, next) => {
 
 router.get('/conversations/:id/messages', async (req, res, next) => {
   try {
-    const authReq = req as AuthenticatedRequest;
+    const authReq = req as unknown as AuthenticatedRequest;
     const { id } = req.params as { id: string };
     const isOwner = await verifyConversationOwner(id, authReq.user.id);
     if (!isOwner) {
@@ -35,7 +35,7 @@ router.get('/conversations/:id/messages', async (req, res, next) => {
 
 router.delete('/conversations/:id', async (req, res, next) => {
   try {
-    const authReq = req as AuthenticatedRequest;
+    const authReq = req as unknown as AuthenticatedRequest;
     const { id } = req.params as { id: string };
     const deleted = await deleteConversation(id, authReq.user.id);
     if (!deleted) {
@@ -50,7 +50,7 @@ router.delete('/conversations/:id', async (req, res, next) => {
 
 router.patch('/conversations/:id', async (req, res, next) => {
   try {
-    const authReq = req as AuthenticatedRequest;
+    const authReq = req as unknown as AuthenticatedRequest;
     const { id } = req.params as { id: string };
     const { title } = req.body as { title?: string };
     if (!title) {
