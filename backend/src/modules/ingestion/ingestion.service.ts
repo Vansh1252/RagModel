@@ -17,10 +17,10 @@ import { broadcastToAdmins } from "../chat/chat.gateway";
 
 const EMBED_BATCH_SIZE = 100;
 
-function sanitizeText(text: string): string {
+export function sanitizeText(text: string): string {
   return text
-    .replace(/\x00/g, "") // ❌ remove null bytes (main issue)
-    .replace(/[\u0000-\u001F\u007F]/g, "") // remove control chars
+    // Keep \t, \n and \r: the chunkers split on line breaks
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
     .replace(/\uFFFD/g, "") // remove replacement chars
     .trim();
 }

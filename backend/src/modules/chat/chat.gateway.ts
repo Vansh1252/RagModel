@@ -146,19 +146,18 @@ async function handleChat(client: AuthenticatedClient, msg: WsMessage): Promise<
     return;
   }
 
-  // Save user message
-  await saveMessage({
-    conversationId,
-    role: 'user',
-    content,
-  });
-
-  // Get history for context
+  // Read history before saving: the prompt adds the new question itself
   const history = await getConversationHistory(conversationId);
   const historyMessages = history.map((m) => ({
     role: m.role as 'user' | 'assistant',
     content: m.content,
   }));
+
+  await saveMessage({
+    conversationId,
+    role: 'user',
+    content,
+  });
 
   const messageId = uuidv4();
 

@@ -21,7 +21,8 @@ const envSchema = z.object({
   PINECONE_API_KEY: z.string().min(1, 'PINECONE_API_KEY is required'),
   PINECONE_INDEX: z.string().default('rag-model'),
 
-  ADMIN_EMAIL: z.string().email().optional(),
+  // Set when the frontend is served from another domain, e.g. https://app.example.com
+  CLIENT_ORIGIN: z.string().url().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

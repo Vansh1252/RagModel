@@ -1,14 +1,16 @@
+-- Safe to run on a new database or one created by the old 0000 migration, which lacked the tsv column.
+
 -- Enable UUID extension
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- Enums
-CREATE TYPE chat_mode AS ENUM ('search', 'explain', 'code', 'creative');
-CREATE TYPE message_role AS ENUM ('user', 'assistant');
-CREATE TYPE source_type AS ENUM ('pdf', 'txt', 'md', 'url', 'qa');
-CREATE TYPE document_status AS ENUM ('pending', 'processing', 'indexed', 'failed');
+DO $$ BEGIN CREATE TYPE chat_mode AS ENUM ('search', 'explain', 'code', 'creative'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE message_role AS ENUM ('user', 'assistant'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE source_type AS ENUM ('pdf', 'txt', 'md', 'url', 'qa'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE document_status AS ENUM ('pending', 'processing', 'indexed', 'failed'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- Users
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   email       VARCHAR(255) NOT NULL UNIQUE,
   password    VARCHAR(255) NOT NULL,
@@ -17,7 +19,7 @@ CREATE TABLE users (
 );
 
 -- Sessions (refresh tokens)
-CREATE TABLE sessions (
+CREATE TABLE IF NOT EXISTS sessions (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   token       VARCHAR(512) NOT NULL UNIQUE,
@@ -26,7 +28,7 @@ CREATE TABLE sessions (
 );
 
 -- Conversations
-CREATE TABLE conversations (
+CREATE TABLE IF NOT EXISTS conversations (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   title       VARCHAR(255) DEFAULT 'New Conversation',
@@ -36,7 +38,7 @@ CREATE TABLE conversations (
 );
 
 -- Messages
-CREATE TABLE messages (
+CREATE TABLE IF NOT EXISTS messages (
   id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   conversation_id     UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
   role                message_role NOT NULL,
@@ -49,7 +51,7 @@ CREATE TABLE messages (
 );
 
 -- Documents
-CREATE TABLE documents (
+CREATE TABLE IF NOT EXISTS documents (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name         VARCHAR(500) NOT NULL,
   source_type  source_type NOT NULL,
@@ -60,7 +62,7 @@ CREATE TABLE documents (
 );
 
 -- Document chunks with tsvector for keyword (BM25-style) search
-CREATE TABLE document_chunks (
+CREATE TABLE IF NOT EXISTS document_chunks (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   document_id  UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
   content      TEXT NOT NULL,
@@ -70,12 +72,15 @@ CREATE TABLE document_chunks (
   created_at   TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE document_chunks
+  ADD COLUMN IF NOT EXISTS tsv TSVECTOR GENERATED ALWAYS AS (to_tsvector('english', content)) STORED;
+
 -- GIN index for fast full-text search
-CREATE INDEX idx_document_chunks_tsv ON document_chunks USING GIN(tsv);
-CREATE INDEX idx_document_chunks_document_id ON document_chunks(document_id);
+CREATE INDEX IF NOT EXISTS idx_document_chunks_tsv ON document_chunks USING GIN(tsv);
+CREATE INDEX IF NOT EXISTS idx_document_chunks_document_id ON document_chunks(document_id);
 
 -- Analytics
-CREATE TABLE analytics (
+CREATE TABLE IF NOT EXISTS analytics (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id       UUID REFERENCES users(id) ON DELETE SET NULL,
   query         TEXT NOT NULL,
@@ -90,11 +95,11 @@ CREATE TABLE analytics (
 );
 
 -- Index for sessions lookup
-CREATE INDEX idx_sessions_user_id ON sessions(user_id);
-CREATE INDEX idx_sessions_token ON sessions(token);
+CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token);
 
 -- Index for conversations lookup
-CREATE INDEX idx_conversations_user_id ON conversations(user_id);
+CREATE INDEX IF NOT EXISTS idx_conversations_user_id ON conversations(user_id);
 
 -- Index for messages lookup
-CREATE INDEX idx_messages_conversation_id ON messages(conversation_id);
+CREATE INDEX IF NOT EXISTS idx_messages_conversation_id ON messages(conversation_id);

@@ -37,7 +37,8 @@ function split(text: string, separators: string[]): string[] {
   const sep = separators[0];
   if (!sep) return [text]; // no more separators — return as-is
 
-  const parts = text.split(sep);
+  // Keep the separator on each part so joining chunks restores the original text
+  const parts = text.split(sep).map((p, i, all) => (i < all.length - 1 ? p + sep : p));
   const results: string[] = [];
 
   for (const part of parts) {
@@ -57,7 +58,7 @@ function mergeSmallChunks(chunks: string[]): string[] {
   let buffer = '';
 
   for (const chunk of chunks) {
-    const combined = buffer ? `${buffer}\n\n${chunk}` : chunk;
+    const combined = buffer + chunk;
     if (estimateTokens(combined) <= CHUNK_SIZE_TOKENS) {
       buffer = combined;
     } else {

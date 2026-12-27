@@ -15,10 +15,13 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
+// Browsers send a cookie to another domain only with sameSite 'none' (which needs https)
+const crossSite = env.NODE_ENV === 'production' && env.CLIENT_ORIGIN !== undefined;
+
 const COOKIE_OPTIONS = {
   httpOnly: true,
   secure: env.NODE_ENV === 'production',
-  sameSite: 'strict' as const,
+  sameSite: crossSite ? ('none' as const) : ('strict' as const),
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   path: '/',
 };

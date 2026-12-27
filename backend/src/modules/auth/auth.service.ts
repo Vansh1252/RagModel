@@ -39,17 +39,12 @@ export class AuthService {
 
     const hashed = await bcrypt.hash(dto.password, env.BCRYPT_ROUNDS);
 
-    const isAdmin =
-      env.ADMIN_EMAIL !== undefined &&
-      dto.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase();
-
     const [user] = await db
       .insert(users)
       .values({
         email: dto.email.toLowerCase(),
         password: hashed,
         name: dto.name ?? null,
-        role: isAdmin ? 'admin' : 'user',
       })
       .returning();
 
