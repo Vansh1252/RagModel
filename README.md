@@ -1,4 +1,4 @@
-# RAG Practice Model
+# RagModel
 
 A full-stack **Retrieval-Augmented Generation (RAG)** chatbot built using **React, Node.js, TypeScript, OpenAI, Pinecone, PostgreSQL, and WebSockets**.
 
@@ -12,7 +12,7 @@ The project allows users to upload documents, index them into a vector database,
 
 - User Registration & Login
 - JWT Authentication
-- Real-time AI Chat
+- Real-time AI Chat with streamed answers
 - Conversation History
 - Markdown Response Rendering
 - Source References
@@ -51,7 +51,7 @@ The backend includes a complete Retrieval-Augmented Generation workflow:
 # 🏗 Project Structure
 
 ```
-RAG Practice Model
+RagModel
 │
 ├── backend
 │   ├── src
@@ -146,7 +146,7 @@ Main Tables:
 ```bash
 git clone <repository-url>
 
-cd RAG-Practice-Model
+cd RagModel
 ```
 
 ---
@@ -159,7 +159,7 @@ cd backend
 npm install
 ```
 
-Create a `.env` file using `.env.example`.
+Create a `.env` file using `.env.example`. You need a PostgreSQL database, an OpenAI key and a Pinecone index with 1024 dimensions and the cosine metric.
 
 Run database migrations:
 
@@ -172,6 +172,14 @@ Start the backend:
 ```bash
 npm run dev
 ```
+
+Documents are shared by all users, so only admins can upload them. To make an admin, register the account in the app, then run:
+
+```bash
+npm run make-admin -- you@example.com
+```
+
+Log in again afterwards to get admin access.
 
 ---
 
@@ -193,21 +201,16 @@ Example backend configuration:
 
 ```env
 PORT=5000
-
 DATABASE_URL=
-
-JWT_SECRET=
-
+JWT_ACCESS_SECRET=     # at least 32 characters
+JWT_REFRESH_SECRET=    # at least 32 characters, different from the one above
 OPENAI_API_KEY=
-
 PINECONE_API_KEY=
-
 PINECONE_INDEX=
-
-PINECONE_NAMESPACE=
+# CLIENT_ORIGIN=https://app.example.com   (only when the frontend is on another domain)
 ```
 
-Configure the frontend `.env` according to your backend API URL.
+See `backend/.env.example` for every option. For the frontend, copy `frontend/.env.example` to `frontend/.env`.
 
 ---
 
@@ -234,16 +237,10 @@ npm start
 Run production build
 
 ```bash
-npm run db:generate
+npm test
 ```
 
-Generate Drizzle migrations
-
-```bash
-npm run db:migrate
-```
-
-Apply migrations
+Run the tests
 
 ```bash
 npm run db:studio
@@ -255,7 +252,13 @@ Open Drizzle Studio
 npm run db:run
 ```
 
-Execute migration runner
+Apply the SQL migrations in `src/db/migrations`
+
+```bash
+npm run make-admin -- you@example.com
+```
+
+Give a registered account admin access
 
 ---
 
@@ -359,9 +362,7 @@ The application uses:
 
 # 📈 Future Improvements
 
-- Streaming AI Responses
 - Multi-Document Collections
-- Conversation Memory
 - Citation Highlighting
 - OCR Support
 - Image Understanding
