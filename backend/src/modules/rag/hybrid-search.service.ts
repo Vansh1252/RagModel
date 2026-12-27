@@ -78,30 +78,33 @@ async function vectorSearch(query: string, topK: number): Promise<RetrievedChunk
   }) as RetrievedChunk[];
 }
 
-async function keywordSearch(queries: string[], topK: number): Promise<RetrievedChunk[]> {
-  // Build tsquery from all expanded queries
-  const tsQuery = queries
-    .flatMap((q) => q.split(/\s+/).filter((w) => w.length > 2))
-    .map((w) => w.replace(/[^a-zA-Z0-9]/g, ''))
-    .filter(Boolean)
-    .join(' | ');
+/** Any word may match, and ts_rank puts chunks matching more of them first. */
+export function buildKeywordQuery(queries: string[]): string {
+  const words = queries
+    .flatMap((q) => q.toLowerCase().split(/\s+/))
+    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+    .filter(Boolean);
+  return [...new Set(words)].join(' or ');
+}
 
-  if (!tsQuery) return [];
+async function keywordSearch(queries: string[], topK: number): Promise<RetrievedChunk[]> {
+  const keywordQuery = buildKeywordQuery(queries);
+  if (!keywordQuery) return [];
 
   const sql = `
     SELECT
       pinecone_id,
       content,
       metadata,
-      ts_rank(tsv, plainto_tsquery('english', $1)) AS rank
+      ts_rank(tsv, websearch_to_tsquery('english', $1)) AS rank
     FROM document_chunks
-    WHERE tsv @@ plainto_tsquery('english', $1)
+    WHERE tsv @@ websearch_to_tsquery('english', $1)
     ORDER BY rank DESC
     LIMIT $2
   `;
 
   try {
-    const result = await pool.query<RawPgResult>(sql, [queries[0] ?? '', topK]);
+    const result = await pool.query<RawPgResult>(sql, [keywordQuery, topK]);
 
     return result.rows.map((row) => {
       let meta: Record<string, unknown> = {};
@@ -124,12 +127,14 @@ async function keywordSearch(queries: string[], topK: number): Promise<Retrieved
         },
       } as RetrievedChunk;
     });
-  } catch {
+  } catch (err) {
+    // Vector results alone can still answer, but a broken keyword search must be visible
+    console.error('[rag] Keyword search failed:', err);
     return [];
   }
 }
 
-function mergeResults(
+export function mergeResults(
   vectorResults: RetrievedChunk[],
   keywordResults: RetrievedChunk[],
   topK: number
@@ -146,7 +151,7 @@ function mergeResults(
   }
 
   // Normalize keyword scores relative to max
-  const maxKeyword = Math.max(...keywordResults.map((r) => r.score), 1);
+  const maxKeyword = Math.max(...keywordResults.map((r) => r.score)) || 1;
   for (const chunk of keywordResults) {
     const existing = scoreMap.get(chunk.pineconeId);
     const normalizedKeyword = chunk.score / maxKeyword;
