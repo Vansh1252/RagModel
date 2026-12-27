@@ -59,12 +59,18 @@ async function vectorSearch(query: string, topK: number): Promise<RetrievedChunk
   const ids = all.map((m) => m.id);
   const contentMap = await fetchFullContent(ids);
 
-  return all.map((match) => {
+  return all.flatMap((match) => {
     const preview = (match.metadata?.['preview'] as string) ?? '';
-    const fullContent = contentMap.get(match.id) ?? preview;
-    return {
+    // Q&A pairs live only in Pinecone. Any other vector without a row belongs to a deleted or failed document.
+    const content =
+      contentMap.get(match.id) ??
+      (match.metadata?.['isQaPair']
+        ? `Q: ${match.metadata['question']}\nA: ${match.metadata['answer']}`
+        : undefined);
+    if (!content) return [];
+    return [{
       pineconeId: match.id,
-      content: fullContent,
+      content,
       score: match.score ?? 0,
       metadata: {
         documentId: (match.metadata?.['documentId'] as string) ?? '',
@@ -74,7 +80,7 @@ async function vectorSearch(query: string, topK: number): Promise<RetrievedChunk
         preview,
         isQaPair: (match.metadata?.['isQaPair'] as boolean) ?? false,
       },
-    };
+    }];
   }) as RetrievedChunk[];
 }
 

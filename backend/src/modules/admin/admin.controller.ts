@@ -2,7 +2,8 @@ import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { db } from '../../config/db';
-import { documents, messages, analytics } from '../../db/schema';
+import { documents, documentChunks, messages, analytics } from '../../db/schema';
+import { getPineconeIndex, PINECONE_NAMESPACES } from '../../config/pinecone';
 import { processDocument } from '../ingestion/ingestion.service';
 import { scrapeUrl } from './url-scraper';
 import { ValidationError } from '../../shared/utils/errors';
@@ -110,6 +111,18 @@ export async function deleteDocument(req: Request, res: Response, next: NextFunc
       res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Document not found' } });
       return;
     }
+    // Vectors first: if Pinecone fails, the document stays listed and can be deleted again
+    const chunks = await db
+      .select({ pineconeId: documentChunks.pineconeId })
+      .from(documentChunks)
+      .where(eq(documentChunks.documentId, id));
+    const ids = chunks.flatMap((c) => c.pineconeId ?? []);
+    const ns = getPineconeIndex().namespace(PINECONE_NAMESPACES.DOCUMENTS);
+    // Pinecone deletes at most 1000 ids per call
+    for (let i = 0; i < ids.length; i += 1000) {
+      await ns.deleteMany({ ids: ids.slice(i, i + 1000) });
+    }
+
     await db.delete(documents).where(eq(documents.id, id));
     res.status(204).end();
   } catch (err) {
